@@ -1,0 +1,281 @@
+<title>Radar de Apuestas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: una columna tipo boleto de apuestas, pestañas arriba, tarjetas por pierna */
+:root{
+  --bg:#eef2f1; --panel:#ffffff; --ink:#12201c; --muted:#5b6b66; --line:#d3ddda;
+  --accent:#0f6b55; --accent-ink:#ffffff; --amber:#b86a00; --good:#137a3f; --bad:#b42318; --soft:#e2ebe8;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,sans-serif;
+  --f-num:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1513; --panel:#16201d; --ink:#e4eeea; --muted:#93a59f; --line:#2a3833;
+  --accent:#3fbf98; --accent-ink:#06120e; --amber:#f0a73a; --good:#4ccb7f; --bad:#ff7b6e; --soft:#1d2a26; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1513; --panel:#16201d; --ink:#e4eeea; --muted:#93a59f; --line:#2a3833;
+  --accent:#3fbf98; --accent-ink:#06120e; --amber:#f0a73a; --good:#4ccb7f; --bad:#ff7b6e; --soft:#1d2a26; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px 40px}
+.wrap{max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--f-display);font-size:2rem;letter-spacing:.02em;margin:0;text-transform:uppercase}
+h2{font-family:var(--f-display);font-size:1.3rem;margin:0;text-transform:uppercase;letter-spacing:.03em}
+.sub{color:var(--muted);margin:0;font-size:.9rem}
+.tabs{display:flex;gap:6px;background:var(--soft);padding:4px;border-radius:10px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--muted);font:600 .9rem var(--f-body);padding:10px 6px;border-radius:8px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;min-width:0}
+input,select{font:500 1rem var(--f-num);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+select{font-family:var(--f-body)}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.leg{border-top:1px dashed var(--line);padding-top:10px;display:grid;grid-template-columns:1.1fr 1.3fr 1fr;gap:8px;align-items:end}
+.leg .name{font-weight:600;font-size:.95rem;align-self:center}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 10px;border-radius:999px;font:600 .82rem var(--f-body);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.result{border-radius:10px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.verdict{font-family:var(--f-display);font-size:1.6rem;text-transform:uppercase;letter-spacing:.02em}
+.good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--amber)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+td.r,th.r{text-align:right}
+.meter{height:12px;background:var(--bg);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+.meter i{display:block;height:100%;background:var(--accent)}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+.note b{color:var(--ink)}
+.big{font-family:var(--f-num);font-size:2rem;font-variant-numeric:tabular-nums}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:420px){.leg{grid-template-columns:1fr 1fr}.leg .name{grid-column:1/-1}}
+@media (prefers-reduced-motion:no-preference){.meter i{transition:width .25s}}
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Radar de Apuestas</h1>
+    <p class="sub">Betfair Exchange · Bet365 · Casino Barcelona. Sirve para cualquier deporte y cualquier mercado de 2 o 3 resultados.</p>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="t-arb" aria-selected="true">Arbitraje</button>
+    <button role="tab" id="t-lay" aria-selected="false">Back + Lay</button>
+    <button role="tab" id="t-gol" aria-selected="false">¿Gol en directo?</button>
+  </div>
+
+  <!-- ARBITRAJE BACK/BACK -->
+  <section class="panel" id="p-arb">
+    <h2>Surebet entre casas</h2>
+    <p class="note">Pon la cuota de cada resultado y en qué casa está. Si eliges Betfair, se descuenta su comisión.</p>
+    <div class="seg" id="arb-ways">
+      <button aria-pressed="true" data-w="2">2 resultados (Over/Under, tenis, 1 vs X2…)</button>
+      <button aria-pressed="false" data-w="3">3 resultados (1 · X · 2)</button>
+    </div>
+    <div class="row">
+      <label>Inversión total (€)<input id="arb-total" type="number" inputmode="decimal" value="100" min="1" step="1"></label>
+      <label>Comisión Betfair (%)<input id="arb-comm" type="number" inputmode="decimal" value="5" min="0" max="10" step="0.5"></label>
+      <label>Redondear apuestas a<select id="arb-round"><option value="0.01">0,01 €</option><option value="1" selected>1 €</option><option value="5">5 €</option></select></label>
+    </div>
+    <div id="arb-legs"></div>
+    <div class="result" id="arb-out"></div>
+  </section>
+
+  <!-- BACK + LAY -->
+  <section class="panel" id="p-lay" hidden>
+    <h2>A favor en casa, en contra en Betfair</h2>
+    <p class="note">Apuestas A FAVOR en Bet365 o Casino Barcelona y EN CONTRA (lay) del mismo resultado en Betfair Exchange.</p>
+    <div class="row">
+      <label>Casa (a favor)<select id="lay-book"><option>Bet365</option><option>Casino Barcelona</option></select></label>
+      <label>Cuota a favor<input id="lay-back" type="number" inputmode="decimal" value="3.40" step="0.01"></label>
+      <label>Apuesta a favor (€)<input id="lay-stake" type="number" inputmode="decimal" value="33" step="1"></label>
+      <label>Cuota lay Betfair<input id="lay-odds" type="number" inputmode="decimal" value="3.10" step="0.01"></label>
+      <label>Comisión Betfair (%)<input id="lay-comm" type="number" inputmode="decimal" value="5" step="0.5"></label>
+      <label>Tipo<select id="lay-type"><option value="cash">Dinero real</option><option value="snr">Apuesta gratis (no devuelve stake)</option></select></label>
+    </div>
+    <div class="result" id="lay-out"></div>
+  </section>
+
+  <!-- GOL EN DIRECTO -->
+  <section class="panel" id="p-gol" hidden>
+    <h2>Probabilidad de gol</h2>
+    <p class="note">Mezcla el historial de los equipos con las estadísticas del directo (minuto, tiros, tiros a puerta, córners, xG, rojas). Copia los datos del directo de Bet365 o Sofascore.</p>
+    <div class="seg" id="gol-scope">
+      <button aria-pressed="true" data-s="1h">Gol en la 1ª parte</button>
+      <button aria-pressed="false" data-s="ft">Gol en lo que queda de partido</button>
+    </div>
+    <h2 style="font-size:1rem">Historial (media últimos partidos)</h2>
+    <div class="row">
+      <label>Local marca<input id="h-hs" type="number" inputmode="decimal" value="1.5" step="0.1"></label>
+      <label>Local encaja<input id="h-hc" type="number" inputmode="decimal" value="1.1" step="0.1"></label>
+      <label>Visitante marca<input id="h-as" type="number" inputmode="decimal" value="1.2" step="0.1"></label>
+      <label>Visitante encaja<input id="h-ac" type="number" inputmode="decimal" value="1.4" step="0.1"></label>
+    </div>
+    <h2 style="font-size:1rem">Directo</h2>
+    <div class="row">
+      <label>Minuto<input id="l-min" type="number" inputmode="numeric" value="27" min="0" max="120"></label>
+      <label>Goles ya marcados<input id="l-goals" type="number" inputmode="numeric" value="0" min="0"></label>
+      <label>Tiros totales<input id="l-shots" type="number" inputmode="numeric" value="9" min="0"></label>
+      <label>Tiros a puerta<input id="l-sot" type="number" inputmode="numeric" value="4" min="0"></label>
+      <label>Córners<input id="l-corn" type="number" inputmode="numeric" value="5" min="0"></label>
+      <label>xG en directo (si lo hay)<input id="l-xg" type="number" inputmode="decimal" placeholder="opcional" step="0.01"></label>
+      <label>Tarjetas rojas<input id="l-red" type="number" inputmode="numeric" value="0" min="0"></label>
+      <label>Descuento previsto (min)<input id="l-add" type="number" inputmode="numeric" value="2" min="0"></label>
+    </div>
+    <div class="row">
+      <label>Cuota de la casa para "sí gol"<input id="l-odds" type="number" inputmode="decimal" placeholder="ej. 1.80" step="0.01"></label>
+    </div>
+    <div class="result" id="gol-out"></div>
+    <p class="note">Es una probabilidad, no una certeza. Ningún análisis puede saber si habrá gol; lo que sí puede decirte es si la cuota que te ofrecen paga más de lo que vale (apuesta de valor).</p>
+  </section>
+</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const num=id=>{const v=parseFloat(String($(id).value).replace(',','.'));return isFinite(v)?v:NaN};
+  const eur=v=>v.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+  const pct=v=>(v*100).toLocaleString('es-ES',{maximumFractionDigits:1})+' %';
+  const el=(tag,props,...kids)=>{const e=document.createElement(tag);Object.assign(e,props||{});kids.forEach(k=>e.append(k));return e};
+
+  // Tabs
+  const tabs=[['t-arb','p-arb'],['t-lay','p-lay'],['t-gol','p-gol']];
+  tabs.forEach(([t,p])=>$(t).addEventListener('click',()=>{
+    tabs.forEach(([t2,p2])=>{$(t2).setAttribute('aria-selected',t2===t);$(p2).hidden=p2!==p});
+  }));
+  function seg(id,cb){const box=$(id);box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    box.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));cb(b.dataset);});}
+
+  // ---------- ARBITRAJE ----------
+  const BOOKS=['Bet365','Casino Barcelona','Betfair Exchange'];
+  const presets={2:[['Resultado A',1.62,'Bet365'],['Resultado B',3.40,'Casino Barcelona']],
+                 3:[['1 (local)',2.60,'Bet365'],['X (empate)',3.60,'Casino Barcelona'],['2 (visitante)',3.30,'Betfair Exchange']]};
+  let ways=2;
+  function buildLegs(){
+    const box=$('arb-legs');box.textContent='';
+    presets[ways].forEach(([n,o,b],i)=>{
+      const sel=el('select',{id:'arb-b'+i});BOOKS.forEach(x=>sel.append(el('option',{value:x,textContent:x,selected:x===b})));
+      const nm=el('input',{id:'arb-n'+i,value:n,type:'text'});nm.style.fontFamily='var(--f-body)';
+      box.append(el('div',{className:'leg'},
+        el('label',{},'Resultado',nm),
+        el('label',{},'Casa',sel),
+        el('label',{},'Cuota',el('input',{id:'arb-o'+i,type:'number',inputMode:'decimal',step:'0.01',value:o}))));
+    });
+    box.querySelectorAll('input,select').forEach(x=>x.addEventListener('input',calcArb));
+    calcArb();
+  }
+  function calcArb(){
+    const out=$('arb-out');out.textContent='';
+    const T=num('arb-total'),c=num('arb-comm')/100,rnd=parseFloat($('arb-round').value);
+    const legs=[];
+    for(let i=0;i<ways;i++){
+      const o=num('arb-o'+i),b=$('arb-b'+i).value,n=$('arb-n'+i).value||('Resultado '+(i+1));
+      if(!(o>1)){out.append(el('p',{className:'note',textContent:'Escribe todas las cuotas (mayores que 1).'}));return}
+      const eff=b==='Betfair Exchange'?1+(o-1)*(1-c):o; // cuota neta de comisión
+      legs.push({n,o,b,eff});
+    }
+    const inv=legs.reduce((s,l)=>s+1/l.eff,0);
+    const margin=1/inv-1;
+    legs.forEach(l=>{l.stake=Math.max(rnd,Math.round((T/(l.eff*inv))/rnd)*rnd)});
+    const spent=legs.reduce((s,l)=>s+l.stake,0);
+    legs.forEach(l=>{l.ret=l.stake*l.eff;l.profit=l.ret-spent});
+    const worst=Math.min(...legs.map(l=>l.profit));
+    const ok=margin>0&&worst>0;
+    out.append(el('div',{className:'verdict '+(ok?'good':'bad'),textContent:ok?'Hay arbitraje':'No hay arbitraje'}));
+    out.append(el('div',{className:'note',innerHTML:''},'Suma de probabilidades: ',el('b',{className:'num',textContent:pct(inv)}),' · Beneficio teórico: ',el('b',{className:'num '+(margin>0?'good':'bad'),textContent:pct(margin)})));
+    const tb=el('table');tb.append(el('tr',{},el('th',{textContent:'Apuesta'}),el('th',{textContent:'Casa'}),el('th',{className:'r',textContent:'Poner'}),el('th',{className:'r',textContent:'Si gana'})));
+    legs.forEach(l=>tb.append(el('tr',{},el('td',{textContent:l.n+' @'+l.o.toFixed(2)}),el('td',{textContent:l.b}),
+      el('td',{className:'r num',textContent:eur(l.stake)}),el('td',{className:'r num '+(l.profit>=0?'good':'bad'),textContent:(l.profit>=0?'+':'')+eur(l.profit)}))));
+    out.append(el('div',{style:'overflow-x:auto'},tb));
+    out.append(el('p',{className:'note',textContent:'Total invertido: '+eur(spent)+'. "Si gana" ya descuenta todo lo apostado y la comisión de Betfair.'}));
+    if(ways===2)out.append(el('p',{className:'note',textContent:'Ojo: con 2 resultados, asegúrate de que cubren TODO (ej. "1" contra "X2", u Over 2.5 contra Under 2.5). "1" contra "2" no cubre el empate.'}));
+  }
+  seg('arb-ways',d=>{ways=+d.w;buildLegs()});
+  ['arb-total','arb-comm','arb-round'].forEach(id=>$(id).addEventListener('input',calcArb));
+  buildLegs();
+
+  // ---------- BACK + LAY ----------
+  function calcLay(){
+    const out=$('lay-out');out.textContent='';
+    const B=num('lay-back'),S=num('lay-stake'),L=num('lay-odds'),c=num('lay-comm')/100,snr=$('lay-type').value==='snr';
+    if(!(B>1&&L>1&&S>0)){out.append(el('p',{className:'note',textContent:'Rellena cuotas y apuesta.'}));return}
+    const ls=snr?S*(B-1)/(L-c):S*B/(L-c);
+    const liab=ls*(L-1);
+    const winBack=S*(B-1)-liab;            // gana tu apuesta a favor
+    const winLay=ls*(1-c)-(snr?0:S);       // gana el lay
+    const worst=Math.min(winBack,winLay);
+    const book=$('lay-book').value;
+    out.append(el('div',{className:'verdict '+(worst>0?'good':(worst>-S*0.03?'warn':'bad')),
+      textContent:worst>0?'Beneficio seguro':(snr?'Conversión de bono':'Pérdida pequeña (sirve para bonos)')}));
+    if(!snr&&worst<=0&&worst>-S*0.03)out.append(el('p',{className:'note',textContent:'No es arbitraje, pero es una pérdida mínima: útil para liberar bonos.'}));
+    const tb=el('table');
+    [['A favor en '+book,eur(S)],['Lay en Betfair (apuesta en contra)',eur(ls)],['Responsabilidad en Betfair (lo que necesitas en saldo)',eur(liab)],
+     ['Si gana tu apuesta en '+book,(winBack>=0?'+':'')+eur(winBack)],['Si no gana (gana el lay)',(winLay>=0?'+':'')+eur(winLay)]]
+     .forEach(([a,b],i)=>tb.append(el('tr',{},el('td',{textContent:a}),el('td',{className:'r num '+(i>2?(parseFloat(b)>=0||b.startsWith('+')?'good':'bad'):''),textContent:b}))));
+    out.append(el('div',{style:'overflow-x:auto'},tb));
+  }
+  ['lay-book','lay-back','lay-stake','lay-odds','lay-comm','lay-type'].forEach(id=>$(id).addEventListener('input',calcLay));
+  calcLay();
+
+  // ---------- GOL EN DIRECTO ----------
+  let scope='1h';
+  function calcGol(){
+    const out=$('gol-out');out.textContent='';
+    const hs=num('h-hs'),hc=num('h-hc'),as=num('h-as'),ac=num('h-ac');
+    const m=Math.max(0,num('l-min')||0),shots=num('l-shots')||0,sot=Math.min(num('l-sot')||0,shots||Infinity),corn=num('l-corn')||0;
+    const xgIn=num('l-xg'),red=num('l-red')||0,add=num('l-add')||0,odds=num('l-odds');
+    if([hs,hc,as,ac].some(v=>!(v>=0))){out.append(el('p',{className:'note',textContent:'Rellena el historial.'}));return}
+    // Historial: goles esperados en 90' (media de ataque propio y defensa rival)
+    const pre90=Math.max(0.3,(hs+ac)/2+(as+hc)/2);
+    // Reparto típico: ~45 % de los goles en la 1ª parte, ~55 % en la 2ª
+    const preRate1=pre90*0.45/47, preRate2=pre90*0.55/49;
+    // Directo: xG real o aproximado con tiros, tiros a puerta y córners
+    const liveXg=isFinite(xgIn)?xgIn:0.30*sot+0.05*Math.max(0,shots-sot)+0.025*corn;
+    const played=Math.max(1,m);
+    const liveRate=liveXg/played;
+    const w=played/(played+35);          // cuanto más minutos, más pesa el directo
+    const phaseRate=(scope==='1h'||m<45)?preRate1:preRate2;
+    let rate=(1-w)*phaseRate+w*liveRate*(m<45?1:1.1);
+    rate*=Math.pow(1.10,red);           // una roja abre el partido
+    let left;
+    if(scope==='1h'){
+      if(m>=45+add){out.append(el('div',{className:'verdict warn',textContent:'La 1ª parte ya ha terminado'}));return}
+      left=45+add-m;
+    }else{
+      const end=90+Math.max(add,4);
+      left=Math.max(0,end-m);
+      // si queda parte de la 1ª, usa su ritmo para ese tramo
+      if(m<45){const l1=45+2-m,l2=49;rate=((1-w)*preRate1+w*liveRate)*l1/(l1+l2)+((1-w)*preRate2+w*liveRate*1.1)*l2/(l1+l2);rate*=Math.pow(1.10,red);left=l1+l2;}
+    }
+    const lam=rate*left;
+    const p=1-Math.exp(-lam);
+    const fair=1/p;
+    let cls='bad',txt='Poco probable';
+    if(p>=0.70){cls='good';txt='Gol probable'}else if(p>=0.45){cls='warn';txt='Dudoso'}
+    out.append(el('div',{className:'verdict '+cls,textContent:txt+(scope==='1h'?' antes del descanso':' antes del final')}));
+    out.append(el('div',{className:'big '+cls,textContent:pct(p)}));
+    const meter=el('div',{className:'meter'},el('i'));meter.firstChild.style.width=(p*100).toFixed(1)+'%';out.append(meter);
+    const tb=el('table');
+    [['Minutos que quedan',Math.round(left)+"'"],['Goles esperados en ese tiempo',lam.toFixed(2)],
+     ['xG del directo '+(isFinite(xgIn)?'(tuyo)':'(estimado con tiros)'),liveXg.toFixed(2)],
+     ['Goles esperados en 90\' según historial',pre90.toFixed(2)],['Peso del directo en el cálculo',pct(w)],
+     ['Cuota justa (sin margen)',fair.toFixed(2)]]
+     .forEach(([a,b])=>tb.append(el('tr',{},el('td',{textContent:a}),el('td',{className:'r num',textContent:b}))));
+    out.append(el('div',{style:'overflow-x:auto'},tb));
+    if(odds>1){
+      const ev=p*odds-1;
+      out.append(el('p',{className:'note'},'Con cuota ',el('b',{className:'num',textContent:odds.toFixed(2)}),': ',
+        el('b',{className:ev>0?'good':'bad',textContent:ev>0?'tiene valor (+'+pct(ev)+' a largo plazo)':'no tiene valor ('+pct(ev)+' a largo plazo)'}),
+        ev>0?'. Paga más de lo que vale.':'. La casa te paga menos de lo que vale; mejor no entrar.'));
+    }else{
+      out.append(el('p',{className:'note',textContent:'Pon la cuota de la casa para saber si merece la pena entrar. Solo hay valor si es mayor que '+fair.toFixed(2)+'.'}));
+    }
+  }
+  seg('gol-scope',d=>{scope=d.s;calcGol()});
+  ['h-hs','h-hc','h-as','h-ac','l-min','l-goals','l-shots','l-sot','l-corn','l-xg','l-red','l-add','l-odds'].forEach(id=>$(id).addEventListener('input',calcGol));
+  calcGol();
+})();
+</script>
